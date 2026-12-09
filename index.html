@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your dates</title>
+<style>
+  :root {
+    --ink: #202124; --muted: #5f6368; --line: #dadce0; --bg: #f8f9fa;
+    --cant: #d93025; --maybe: #b06000; --maybe-bg: #feefc3;
+    --blue: #1a73e8; --navy: #1f3864;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--navy); color: #fff; padding: 20px 16px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; opacity: .85; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .intro p { margin: 0 0 10px; line-height: 1.5; }
+  .intro > p:last-child { margin-bottom: 0; }
+  .banner { background: #e8f0fe; border: 1px solid #aecbfa; color: #174ea6; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; line-height: 1.5; }
+  .status { text-align: center; padding: 40px 16px; line-height: 1.5; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--line); background: #fff; display: inline-block; }
+  .swatch.cant { background: var(--cant); border-color: var(--cant); }
+  .swatch.maybe { background: var(--maybe-bg); border-color: #f9ab00; }
+  .swatch.group { background: #d2e3fc; border: 2px solid #1a73e8; }
+  .months { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .months { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1060px) { .months { grid-template-columns: repeat(3, 1fr); } }
+  .month { margin-bottom: 0; }
+  .month h2 { font-size: 18px; margin: 0 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .dow { font-size: 12px; color: var(--muted); text-align: center; padding: 2px 0 4px; }
+  .day { aspect-ratio: 1 / 1; min-height: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .day:hover { border-color: var(--blue); }
+  .day:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .day small { font-size: 9px; line-height: 1; margin-top: 2px; text-transform: uppercase; letter-spacing: .02em; }
+  .day.cant { background: var(--cant); border-color: var(--cant); color: #fff; }
+  .day.maybe { background: var(--maybe-bg); border-color: #f9ab00; color: var(--maybe); }
+  .day.grouped { border-width: 2px; }
+  .day .tag { position: absolute; top: 2px; right: 4px; font-size: 10px; font-weight: bold; }
+  .day.out { background: repeating-linear-gradient(45deg, #f1f3f4, #f1f3f4 4px, #e8eaed 4px, #e8eaed 8px); color: #9aa0a6; border-color: #e8eaed; cursor: default; }
+  .editing .day:not(.out):not(.grouped) { border-style: dashed; }
+  .day.dragging { outline: 3px solid var(--blue); outline-offset: -1px; background: #d2e3fc; color: var(--ink); }
+  .blank { visibility: hidden; }
+  .toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .tip { font-size: 13px; color: var(--muted); }
+  @media (max-width: 420px) { main { padding: 10px; } .card { padding: 12px; } .grid { gap: 3px; } .day { font-size: 14px; } }
+  .btn { border: 1px solid var(--blue); background: #fff; color: var(--blue); border-radius: 18px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.primary { background: var(--blue); color: #fff; font-weight: bold; }
+  .btn.quiet { border-color: var(--line); color: var(--muted); }
+  .groups h3 { margin: 0 0 6px; font-size: 16px; }
+  .groups p { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .grouprow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .grouprow .dot { flex: none; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+  .grouprow .what { flex: 1; line-height: 1.35; }
+  textarea { width: 100%; min-height: 90px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; resize: vertical; }
+  .savebar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 10px 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; z-index: 5; }
+  .savebar.edit { background: #e8f0fe; border-top: 2px solid var(--blue); }
+  .summary { font-size: 14px; color: var(--muted); flex: 1 1 200px; }
+  .summary .unsaved { color: var(--cant); font-weight: bold; }
+  .edit .summary { color: #174ea6; }
+  .stepper { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+  .stepper button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--blue); background: #fff; color: var(--blue); font-size: 18px; cursor: pointer; }
+  .stepper button:disabled { opacity: .35; cursor: default; }
+  .stepper b { min-width: 14px; text-align: center; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #202124; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; z-index: 10; }
+  .toast.show { opacity: 1; }
+  h3 { margin: 0 0 8px; font-size: 16px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="greeting">Your dates</h1>
+  <p id="tripline"></p>
+</header>
+
+<main>
+  <section class="card status" id="status">Loading your dates…</section>
+
+  <div id="app" hidden>
+    <div class="banner" id="banner" hidden></div>
+
+    <section class="card intro" id="intro">
+      <div id="introtext"></div>
+      <p id="replyby" hidden></p>
+      <p><strong>Tap any day you can't do.</strong>  Tap it again for "if need be", and once more to clear it.  Leave a day alone if you're free.</p>
+      <p><strong>Free for only some days in a stretch?</strong>  Say one day over a weekend, or two days spread across a fortnight.  Drag across those days, or use <strong>Group some days</strong>, then say how many of them you could do.</p>
+      <p>Iris, Marcus's assistant, is collecting the answers.  Nobody else sees yours.  This link is just for you, and you can come back and change your answers any time.</p>
+    </section>
+
+    <section class="card tools">
+      <div class="legend">
+        <span><i class="swatch"></i> Free</span>
+        <span><i class="swatch maybe"></i> If need be</span>
+        <span><i class="swatch cant"></i> Can't do</span>
+        <span><i class="swatch group"></i> Day group: I could do some of these days</span>
+      </div>
+      <div class="toolrow">
+        <button class="btn addgroup">+ Group some days</button>
+        <span class="tip">Or drag across the days.  On a phone, press and hold a day first, then drag.</span>
+      </div>
+    </section>
+
+    <section class="months" id="months"></section>
+
+    <section class="card groups" style="margin-top:16px">
+      <h3>Your day groups</h3>
+      <p>A day group is a set of days where you could do some, but not all of them.</p>
+      <div id="grouplist"></div>
+      <button class="btn addgroup">+ Group some days</button>
+    </section>
+
+    <section class="card">
+      <h3>Anything else?</h3>
+      <textarea id="notes" maxlength="2000" placeholder="For example: weekends are easiest, or I could come into London."></textarea>
+    </section>
+  </div>
+</main>
+
+<div class="savebar" id="bar" hidden></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+  // The Apps Script web app's address, from Deploy > Manage deployments.
+  const API_URL = "https://script.google.com/macros/s/AKfycbzRqQPR_LpEPIjQGOfrEw712siscBZIXUKn8Cjv45DXqIHqpwcVLgEnorE274wGY2ZXxA/exec";
+
+  const COLOURS = ["#1a73e8", "#188038", "#9334e6", "#e37400", "#c5221f", "#007b83"];
+  const TINTS   = ["#d2e3fc", "#ceead6", "#e9d2fd", "#fedfc8", "#fad2cf", "#c9eef0"];
+
+  let token = "", first = "", trip = null;
+  let state = {};     // "YYYY-MM-DD" -> "cant" | "maybe"
+  let groups = [];    // {id, letter, days: Set, n}
+  let editing = null; // the open day group
+  let nextId = 0, dirty = false, saving = false;
+
+  const $ = id => document.getElementById(id);
+  const key = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const parse = k => new Date(k + "T12:00");
+  const fmt = d => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const short = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const narrowed = () => trip.narrowedStart && trip.narrowedEnd;
+  const inFull = k => k >= trip.start && k <= trip.end;
+  const inWindow = d => { const k = typeof d === "string" ? d : key(d); return narrowed() ? k >= trip.narrowedStart && k <= trip.narrowedEnd : inFull(k); };
+  const letter = g => g.letter;
+  const colour = g => COLOURS[g.id % COLOURS.length];
+  const tint = g => TINTS[g.id % TINTS.length];
+  const groupOf = k => groups.find(g => g.days.has(k));
+  const changed = () => { dirty = true; };
+
+  // ---- Loading and saving ------------------------------------------------
+
+  function readToken() {
+    const m = (location.hash.match(/[#&]t=([0-9a-f]{16})/) || location.search.match(/[?&]t=([0-9a-f]{16})/));
+    return m ? m[1] : "";
+  }
+
+  function showStatus(html) {
+    $("status").innerHTML = html;
+    $("status").hidden = false;
+    $("app").hidden = true;
+    $("bar").hidden = true;
+  }
+
+  async function start() {
+    token = readToken();
+    if (!token) { showStatus("This page needs your personal link.  Please use the link Marcus sent you."); return; }
+    showStatus("Loading your dates…");
+    let res;
+    try {
+      res = await (await fetch(API_URL + "?t=" + token)).json();
+    } catch (err) {
+      showStatus("Sorry, your dates couldn't be loaded.  Please check your connection and try again.");
+      return;
+    }
+    if (!res.ok) {
+      showStatus(res.error === "unknown-link" ? "Sorry, this link isn't recognised.  Please check it with Marcus." : "Sorry, something went wrong.  Please try again later.");
+      return;
+    }
+    first = res.first; trip = res.trip;
+    document.title = trip.line || "Your dates";
+    $("greeting").textContent = "Hi " + first;
+    $("tripline").textContent = trip.line;
+    $("introtext").innerHTML = "";
+    String(trip.intro).split(/\n\s*\n/).filter(p => p.trim()).forEach(p => {
+      const el = document.createElement("p"); el.textContent = p.trim(); $("introtext").appendChild(el);
+    });
+    if (trip.replyBy) { $("replyby").hidden = false; $("replyby").innerHTML = "<strong>Please answer by " + fmt(parse(trip.replyBy)) + ".</strong>"; }
+    if (narrowed()) {
+      $("banner").hidden = false;
+      $("banner").innerHTML = "<strong>The dates have narrowed.</strong>  We're now looking at " + fmt(parse(trip.narrowedStart)) + " to " + fmt(parse(trip.narrowedEnd)) + ".  Your earlier answers are kept.  Please check the days that are left.";
+    }
+    loadSaved(res.saved);
+    $("status").hidden = true;
+    $("app").hidden = false;
+    $("bar").hidden = false;
+    dirty = false;
+    render();
+  }
+
+  function loadSaved(saved) {
+    state = {}; groups = []; editing = null; nextId = 0;
+    if (!saved) return;
+    (saved.cant || []).forEach(k => { if (inFull(k)) state[k] = "cant"; });
+    (saved.maybe || []).forEach(k => { if (inFull(k)) state[k] = "maybe"; });
+    (saved.groups || []).forEach(s => {
+      const g = { id: nextId++, letter: s.letter || "", days: new Set(s.days.filter(inFull)), n: s.n };
+      if (g.days.size < 2) return;
+      if (!g.letter || groups.some(x => x.letter === g.letter)) g.letter = freeLetter();
+      clampN(g); groups.push(g);
+    });
+    $("notes").value = saved.notes || "";
+  }
+
+  async function save() {
+    closeGroup();
+    const body = {
+      t: token,
+      cant: Object.keys(state).filter(k => state[k] === "cant" && inFull(k)),
+      maybe: Object.keys(state).filter(k => state[k] === "maybe" && inFull(k)),
+      groups: groups.filter(g => g.days.size >= 2).map(g => ({ letter: g.letter, n: g.n, days: [...g.days].sort() })),
+      notes: $("notes").value
+    };
+    saving = true; render();
+    try {
+      const res = await (await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })).json();
+      if (!res.ok) throw new Error(res.error);
+      dirty = false;
+      toast("Saved.  Thanks, " + first + ".  Use the same link to change your answers any time.");
+    } catch (err) {
+      toast("Sorry, that didn't save.  Please check your connection and try again.");
+    }
+    saving = false; render();
+  }
+
+  // ---- Day groups ----------------------------------------------------------
+
+  // A day group needs at least two days, and "N" is always fewer than all of them.
+  const clampN = g => { g.n = Math.max(1, Math.min(g.n, g.days.size - 1)); };
+  function freeLetter() {
+    const used = new Set(groups.map(g => g.letter));
+    let c = 65; while (used.has(String.fromCharCode(c))) c++;
+    return String.fromCharCode(c);
+  }
+  // Each day group keeps its letter for life, so letters never shuffle when another group goes.
+  function newGroup() {
+    const g = { id: nextId++, letter: freeLetter(), days: new Set(), n: 1 };
+    groups.push(g);
+    return g;
+  }
+  // A day group with fewer than two days can't stand, so it is dissolved, and the guest is told.
+  function dissolve(g) {
+    groups = groups.filter(x => x !== g);
+    if (g.days.size === 1) toast("Day group " + g.letter + " needs at least two days, so " + describe(g) + " is free again.");
+    if (editing === g) editing = null;
+  }
+  function closeGroup() {
+    if (editing && editing.days.size < 2) dissolve(editing);
+    editing = null;
+  }
+  function describe(g) {
+    const runs = [];
+    [...g.days].sort().forEach(k => {
+      const d = parse(k), last = runs[runs.length - 1];
+      if (last && Math.round((d - last[1]) / 864e5) === 1) last[1] = d; else runs.push([d, d]);
+    });
+    return runs.map(([a, b]) => +a === +b ? short(a) : short(a) + " to " + short(b)).join(", ");
+  }
+
+  // Tapping a day in any day group takes it out of that group, and opens that group.
+  // Tapping a free day adds it to the open group, if one is open.
+  function tapDay(k) {
+    const g = groupOf(k);
+    if (g) {
+      if (editing !== g) closeGroup();
+      g.days.delete(k); editing = g; clampN(g);
+    } else if (editing) {
+      editing.days.add(k); delete state[k]; clampN(editing);
+    } else {
+      const s = state[k];
+      if (!s) state[k] = "cant"; else if (s === "cant") state[k] = "maybe"; else delete state[k];
+    }
+    changed(); render();
+  }
+
+  // ---- Drawing ---------------------------------------------------------------
+
+  function render() {
+    const root = $("months");
+    root.className = "months" + (editing ? " editing" : "");
+    root.innerHTML = "";
+    const s = parse(trip.start), e = parse(trip.end);
+    for (let m = new Date(s.getFullYear(), s.getMonth(), 1); m <= e; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+      const card = document.createElement("div");
+      card.className = "card month";
+      const last = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+      card.innerHTML = "<h2>" + m.toLocaleDateString("en-GB", { month: "long", year: "numeric" }) + "</h2>";
+      const grid = document.createElement("div");
+      grid.className = "grid";
+      ["M", "T", "W", "T", "F", "S", "S"].forEach(t => grid.insertAdjacentHTML("beforeend", '<div class="dow">' + t + "</div>"));
+      for (let i = 0; i < (m.getDay() + 6) % 7; i++) grid.insertAdjacentHTML("beforeend", '<div class="blank"></div>');
+      for (let day = 1; day <= last.getDate(); day++) {
+        const d = new Date(m.getFullYear(), m.getMonth(), day), k = key(d), ok = inWindow(k), st = state[k], g = groupOf(k);
+        const b = document.createElement("button");
+        b.className = "day";
+        if (!ok) { b.className += " out"; b.disabled = true; b.textContent = day; b.setAttribute("aria-label", fmt(d) + ": outside the dates"); grid.appendChild(b); continue; }
+        if (g) {
+          b.className += " grouped";
+          b.style.background = tint(g); b.style.borderColor = colour(g);
+          if (editing && editing !== g) b.style.opacity = .55;
+          b.innerHTML = day + '<span class="tag" style="color:' + colour(g) + '">' + letter(g) + "</span>";
+          b.setAttribute("aria-label", fmt(d) + ": in day group " + letter(g));
+        } else {
+          if (st) b.className += " " + st;
+          b.innerHTML = day + (st === "cant" ? "<small>can't</small>" : st === "maybe" ? "<small>if need</small>" : "");
+          b.setAttribute("aria-label", fmt(d) + ": " + (st === "cant" ? "can't do" : st === "maybe" ? "if need be" : "free"));
+        }
+        b.dataset.k = k;
+        b.onclick = ev => { if (ev.detail === 0) tapDay(k); };   // keyboard; pointer taps go through the drag handlers
+        b.onmousedown = ev => { if (ev.button === 0) { ev.preventDefault(); drag = { start: k, cur: k, moved: false, armed: true }; paintDrag(); } };
+        b.addEventListener("touchstart", ev => {
+          const t = ev.touches[0];
+          drag = { start: k, cur: k, moved: false, armed: false, x: t.clientX, y: t.clientY, touch: true };
+          drag.timer = setTimeout(() => { if (drag) { drag.armed = true; if (navigator.vibrate) navigator.vibrate(15); paintDrag(); } }, 350);
+        }, { passive: true });
+        b.oncontextmenu = ev => ev.preventDefault();
+        grid.appendChild(b);
+      }
+      card.appendChild(grid);
+      root.appendChild(card);
+    }
+    renderGroups();
+    renderBar();
+  }
+
+  function renderGroups() {
+    const list = $("grouplist");
+    list.innerHTML = "";
+    groups.filter(g => g.days.size).forEach(g => {
+      const row = document.createElement("div");
+      row.className = "grouprow";
+      row.innerHTML = '<span class="dot" style="background:' + colour(g) + '">' + letter(g) + '</span><span class="what">' +
+        (g.days.size < 2 ? "Needs at least one more day: " : "I could do <b>" + g.n + "</b> of these " + g.days.size + " days: ") + describe(g) + "</span>";
+      const ed = document.createElement("button");
+      ed.className = "btn quiet"; ed.textContent = "Edit";
+      ed.setAttribute("aria-label", "Edit day group " + letter(g));
+      ed.onclick = () => { closeGroup(); editing = g; render(); window.scrollTo({ top: $("months").offsetTop - 10, behavior: "smooth" }); };
+      const del = document.createElement("button");
+      del.className = "btn quiet"; del.textContent = "Delete";
+      del.setAttribute("aria-label", "Delete day group " + letter(g));
+      del.onclick = () => { groups = groups.filter(y => y !== g); if (editing === g) editing = null; changed(); render(); toast("Day group " + letter(g) + " deleted.  Those days are free again."); };
+      row.append(ed, del);
+      list.appendChild(row);
+    });
+    document.querySelectorAll(".addgroup").forEach(btn => btn.disabled = !!editing);
+  }
+
+  function renderBar() {
+    const bar = $("bar");
+    bar.className = "savebar" + (editing ? " edit" : "");
+    bar.innerHTML = "";
+    if (editing) {
+      const g = editing, size = g.days.size;
+      const msg = document.createElement("span");
+      msg.className = "summary";
+      msg.innerHTML = "<b>Day group " + letter(g) + (size ? " (" + describe(g) + ")" : "") + ":</b> " +
+        (size === 0 ? "tap or drag across the days you could choose from." :
+         size === 1 ? "pick at least one more day." : "tap a free day to add it, or a day in the group to take it out.");
+      bar.appendChild(msg);
+      if (size >= 2) {
+        const st = document.createElement("span");
+        st.className = "stepper";
+        st.innerHTML = "I could do <button aria-label='fewer'>&minus;</button><b>" + g.n + "</b><button aria-label='more'>+</button> of these " + size + " days";
+        const [minus, plus] = st.querySelectorAll("button");
+        minus.disabled = g.n <= 1; plus.disabled = g.n >= size - 1;
+        minus.onclick = () => { g.n--; clampN(g); changed(); render(); };
+        plus.onclick = () => { g.n++; clampN(g); changed(); render(); };
+        bar.appendChild(st);
+      }
+      const del = document.createElement("button");
+      del.className = "btn quiet"; del.textContent = "Delete group";
+      del.onclick = () => { groups = groups.filter(x => x !== g); editing = null; changed(); render(); };
+      const done = document.createElement("button");
+      done.className = "btn primary"; done.textContent = "Done";
+      done.onclick = () => { closeGroup(); render(); };
+      bar.append(del, done);
+    } else {
+      const v = Object.entries(state).filter(([k]) => inWindow(k));
+      const c = v.filter(([, s]) => s === "cant").length, m = v.filter(([, s]) => s === "maybe").length, gs = groups.filter(g => g.days.size).length;
+      const parts = [];
+      if (c) parts.push(c + (c === 1 ? " day you can't do" : " days you can't do"));
+      if (m) parts.push(m + (m === 1 ? " day if need be" : " days if need be"));
+      if (gs) parts.push(gs + (gs === 1 ? " day group" : " day groups"));
+      const sum = document.createElement("span");
+      sum.className = "summary";
+      sum.textContent = parts.length ? "Marked: " + parts.join(", ") + ".  " : "Nothing marked yet, so you're free every day.  ";
+      if (dirty) sum.insertAdjacentHTML("beforeend", '<span class="unsaved">Not saved yet.</span>');
+      const btn = document.createElement("button");
+      btn.className = "btn primary"; btn.textContent = saving ? "Saving…" : "Save my dates";
+      btn.disabled = saving;
+      btn.onclick = save;
+      bar.append(sum, btn);
+    }
+  }
+
+  function toast(t) {
+    const el = $("toast");
+    el.textContent = t; el.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.classList.remove("show"), 3200);
+  }
+
+  // ---- Dragging across days captures them into a day group --------------------
+
+  let drag = null;
+  function rangeKeys(a, b) {
+    let s = parse(a), e = parse(b);
+    if (s > e) [s, e] = [e, s];
+    const out = [];
+    for (const d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) if (inWindow(d)) out.push(key(d));
+    return out;
+  }
+  function paintDrag() {
+    const ks = drag && drag.armed ? new Set(rangeKeys(drag.start, drag.cur)) : new Set();
+    document.querySelectorAll(".day[data-k]").forEach(el => el.classList.toggle("dragging", ks.has(el.dataset.k)));
+  }
+  function dragTo(el) {
+    const d = el && el.closest(".day[data-k]");
+    if (d && d.dataset.k !== drag.cur) { drag.cur = d.dataset.k; drag.moved = true; paintDrag(); }
+  }
+  function endDrag() {
+    const d = drag; drag = null;
+    clearTimeout(d.timer);
+    if (!d.armed || (!d.moved && !d.touch)) { paintDrag(); tapDay(d.start); return; }
+    const ks = rangeKeys(d.start, d.cur);
+    // A drag that starts inside the open day group extends it.  Any other drag closes it and starts a new one.
+    let g = editing && editing.days.has(d.start) ? editing : null;
+    if (!g) { closeGroup(); g = newGroup(); editing = g; }
+    ks.forEach(k => { const o = groupOf(k); if (o && o !== g) { o.days.delete(k); clampN(o); } g.days.add(k); delete state[k]; });
+    groups.filter(x => x !== g && x.days.size < 2).forEach(dissolve);
+    clampN(g);
+    changed(); render();
+  }
+  document.addEventListener("mousemove", e => { if (drag) dragTo(e.target); });
+  document.addEventListener("mouseup", () => { if (drag && !drag.touch) endDrag(); });
+  document.addEventListener("touchmove", e => {
+    if (!drag) return;
+    const t = e.touches[0];
+    if (!drag.armed) {
+      if (Math.hypot(t.clientX - drag.x, t.clientY - drag.y) > 8) { clearTimeout(drag.timer); drag = null; }   // a scroll, not a drag
+      return;
+    }
+    e.preventDefault();
+    dragTo(document.elementFromPoint(t.clientX, t.clientY));
+  }, { passive: false });
+  document.addEventListener("touchend", e => { if (drag && drag.touch) { e.preventDefault(); endDrag(); } }, { passive: false });
+  document.addEventListener("touchcancel", () => { if (drag) { clearTimeout(drag.timer); drag = null; paintDrag(); } });
+
+  document.querySelectorAll(".addgroup").forEach(btn => btn.onclick = () => {
+    closeGroup();
+    editing = newGroup(); render();
+    window.scrollTo({ top: $("months").offsetTop - 10, behavior: "smooth" });
+  });
+  $("notes").addEventListener("input", () => { if (!dirty) { changed(); renderBar(); } });
+  window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("hashchange", start);
+
+  start();
+</script>
+</body>
+</html>
