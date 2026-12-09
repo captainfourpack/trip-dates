@@ -14,9 +14,25 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: var(--ink); background: var(--bg); }
-  header { background: var(--navy); color: #fff; padding: 20px 16px; }
+  header { background: var(--navy); color: #fff; padding: 20px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   header h1 { margin: 0 0 4px; font-size: 22px; }
   header p { margin: 0; opacity: .85; }
+  .helpbtn { flex: none; background: #fff; color: var(--navy); border: 0; border-radius: 18px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: bold; cursor: pointer; }
+  .helpbtn:focus-visible, .helpclose:focus-visible { outline: 3px solid #aecbfa; outline-offset: 2px; }
+  .helplink { color: var(--blue); background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+  .overlay { position: fixed; inset: 0; background: rgba(32, 33, 36, .5); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+  @media (min-width: 640px) { .overlay { align-items: center; } }
+  .helppanel { background: #fff; width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 20px; line-height: 1.5; }
+  @media (min-width: 640px) { .helppanel { border-radius: 16px; } }
+  .helphead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .helphead h2 { margin: 0; font-size: 20px; }
+  .helpclose { border: 1px solid var(--line); background: #fff; border-radius: 50%; width: 36px; height: 36px; font-size: 20px; cursor: pointer; color: var(--muted); }
+  .helppanel h3 { margin: 18px 0 8px; }
+  .helppanel ol { margin: 0; padding-left: 22px; }
+  .helppanel li { margin-bottom: 8px; }
+  .helppanel details { border-top: 1px solid var(--line); padding: 10px 0; }
+  .helppanel summary { cursor: pointer; font-weight: bold; }
+  .helppanel details p { margin: 8px 0 0; }
   main { max-width: 1100px; margin: 0 auto; padding: 16px; }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
   .intro p { margin: 0 0 10px; line-height: 1.5; }
@@ -79,8 +95,11 @@
 <body>
 
 <header>
-  <h1 id="greeting">Your dates</h1>
-  <p id="tripline"></p>
+  <div>
+    <h1 id="greeting">Your dates</h1>
+    <p id="tripline"></p>
+  </div>
+  <button class="helpbtn" id="helpbtn" aria-haspopup="dialog">Need help?</button>
 </header>
 
 <main>
@@ -95,6 +114,7 @@
       <p><strong>Tap any day you can't do.</strong>  Tap it again for "if need be", and once more to clear it.  Leave a day alone if you're free.</p>
       <p><strong>Free for only some days in a stretch?</strong>  Say one day over a weekend, or two days spread across a fortnight.  Drag across those days, or use <strong>Group some days</strong>, then say how many of them you could do.</p>
       <p>Iris, Marcus's assistant, is collecting the answers.  Nobody else sees yours.  This link is just for you, and you can come back and change your answers any time.</p>
+      <p>Not sure how it works?  <button class="helplink" type="button" data-help>See the help</button>.</p>
     </section>
 
     <section class="card tools">
@@ -128,6 +148,40 @@
 
 <div class="savebar" id="bar" hidden></div>
 <div class="toast" id="toast" role="status"></div>
+
+<div class="overlay" id="help" hidden>
+  <section class="helppanel" role="dialog" aria-modal="true" aria-labelledby="helptitle">
+    <div class="helphead">
+      <h2 id="helptitle">How it works</h2>
+      <button class="helpclose" id="helpclose" aria-label="Close the help">&times;</button>
+    </div>
+    <ol>
+      <li><strong>Tap a day you can't do.</strong>  It turns red.</li>
+      <li><strong>Tap it again</strong> if you'd rather not, but could if need be.  It turns yellow.</li>
+      <li><strong>Tap it once more</strong> to clear it.  Any day you leave alone counts as free.</li>
+      <li><strong>Free for only some days in a stretch?</strong>  Drag across those days to make a day group.  On a phone, press and hold the first day for a moment, then drag.  Or tap <strong>Group some days</strong> and tap the days one by one.  Then use <strong>&minus;</strong> and <strong>+</strong> to say how many of them you could do, and press <strong>Done</strong>.</li>
+      <li><strong>Press Save my dates.</strong>  You can come back with the same link and change your answers any time.</li>
+    </ol>
+
+    <h3>Questions</h3>
+    <details><summary>What does "if need be" mean?</summary>
+      <p>A day you'd rather keep free, but could give up to see Marcus and Jeannie.</p></details>
+    <details><summary>What's a day group?</summary>
+      <p>A set of days where you could do some, but not all.  For example: "I'm busy most of that fortnight, but I could do any two of those days."  Or: "I could do one day of that weekend, either one."</p></details>
+    <details><summary>How do I change or delete a day group?</summary>
+      <p>Tap a day in the group to take it out.  Tap a free day while the group is open to add it.  To remove a whole group, press <strong>Delete</strong> next to it under "Your day groups".</p></details>
+    <details><summary>I made a mistake.  How do I undo it?</summary>
+      <p>Tap the day again until it shows what you mean.  Nothing changes for anyone else until you press Save, and you can change your answers again after saving.</p></details>
+    <details><summary>Can my partner use my link?</summary>
+      <p>Each person has their own link, so Marcus and Jeannie know who can make which days.  If your partner hasn't had one, ask Marcus.  If you're answering for a child, say so in the "Anything else?" box.</p></details>
+    <details><summary>Who sees my answers?</summary>
+      <p>Only Marcus, Jeannie and Iris, Marcus's assistant.  Other guests never see them.</p></details>
+    <details><summary>Why are some days greyed out?</summary>
+      <p>They're outside the dates Marcus and Jeannie are now looking at.  Your answers for those days are kept, in case the dates change again.</p></details>
+    <details><summary>Something isn't working.</summary>
+      <p>Message Marcus and let him know what happened.  Your saved answers are safe.</p></details>
+  </section>
+</div>
 
 <script>
   // The Apps Script web app's address, from Deploy > Manage deployments.
@@ -472,6 +526,26 @@
   $("notes").addEventListener("input", () => { if (!dirty) { changed(); renderBar(); } });
   window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("hashchange", start);
+
+  // ---- Help panel ------------------------------------------------------------
+
+  let helpReturn = null;
+  function openHelp(e) {
+    helpReturn = e && e.currentTarget || document.activeElement;
+    $("help").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("helpclose").focus();
+  }
+  function closeHelp() {
+    $("help").hidden = true;
+    document.body.style.overflow = "";
+    if (helpReturn && helpReturn.focus) helpReturn.focus();
+  }
+  $("helpbtn").onclick = openHelp;
+  document.querySelectorAll("[data-help]").forEach(b => b.onclick = openHelp);
+  $("helpclose").onclick = closeHelp;
+  $("help").addEventListener("click", e => { if (e.target === $("help")) closeHelp(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("help").hidden) closeHelp(); });
 
   start();
 </script>
