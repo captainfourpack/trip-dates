@@ -62,6 +62,7 @@
   .day .tag { position: absolute; top: 2px; right: 4px; font-size: 10px; font-weight: bold; }
   .day.out { background: repeating-linear-gradient(45deg, #f1f3f4, #f1f3f4 4px, #e8eaed 4px, #e8eaed 8px); color: #9aa0a6; border-color: #e8eaed; cursor: default; }
   .editing .day:not(.out):not(.grouped) { border-style: dashed; }
+  .day { touch-action: pan-y; }   /* sideways drags go to the page, so a sideways drag makes a day group without a hold */
   .day.dragging { outline: 3px solid var(--blue); outline-offset: -1px; background: #d2e3fc; color: var(--ink); }
   .blank { visibility: hidden; }
   .toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
@@ -81,6 +82,9 @@
   .savebar.edit { background: #e8f0fe; border-top: 2px solid var(--blue); }
   .summary { font-size: 14px; color: var(--muted); flex: 1 1 200px; }
   .summary .unsaved { color: var(--cant); font-weight: bold; }
+  .savebar.dirty { background: #fef7e0; border-top: 3px solid #f9ab00; }
+  .savebar .btn.save { font-size: 16px; padding: 12px 22px; }
+  .savebar.dirty .btn.save { box-shadow: 0 0 0 4px rgba(26,115,232,.25); }
   .edit .summary { color: #174ea6; }
   .stepper { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
   .stepper button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--blue); background: #fff; color: var(--blue); font-size: 18px; cursor: pointer; }
@@ -113,6 +117,7 @@
       <p id="replyby" hidden></p>
       <p><strong>Tap any day you can't do.</strong>  Tap it again for "if need be", and once more to clear it. Leave a day alone if you're free.</p>
       <p><strong>Free for only some days in a stretch?</strong>  Say one day over a weekend, or two days across a fortnight. Drag across those days, or use <strong>Group some days</strong>, then say how many of them you could do.</p>
+      <p><strong>When you've finished, press Save my dates</strong> at the bottom of the screen. Nothing is kept until you do.</p>
       <p>Nobody else sees your answers. This link is just for you, and you can come back and change them any time.</p>
       <p>Not sure how it works? <button class="helplink" type="button" data-help>See the help</button>.</p>
     </section>
@@ -126,7 +131,7 @@
       </div>
       <div class="toolrow">
         <button class="btn addgroup">+ Group some days</button>
-        <span class="tip">Or drag across the days. On a phone, press and hold a day first, then drag.</span>
+        <span class="tip">Or drag across the days. On a phone, drag sideways along a week, or press and hold a day first to drag up or down.</span>
       </div>
     </section>
 
@@ -141,7 +146,7 @@
 
     <section class="card">
       <h3>Anything else?</h3>
-      <textarea id="notes" maxlength="2000" placeholder="For example: weekends are easiest, or I could come into London."></textarea>
+      <textarea id="notes" maxlength="2000" placeholder="For example: weekends are easiest, on weekdays I can only do evenings, or I could come into London."></textarea>
     </section>
   </div>
 </main>
@@ -159,8 +164,8 @@
       <li><strong>Tap a day you can't do.</strong>  It turns red.</li>
       <li><strong>Tap it again</strong> if you'd rather not, but could if need be. It turns yellow.</li>
       <li><strong>Tap it once more</strong> to clear it. Any day you leave alone counts as free.</li>
-      <li><strong>Free for only some days in a stretch?</strong>  Drag across those days to make a day group. On a phone, press and hold the first day for a moment, then drag. Or tap <strong>Group some days</strong> and tap the days one by one. Then use <strong>&minus;</strong> and <strong>+</strong> to say how many of them you could do, and press <strong>Done</strong>.</li>
-      <li><strong>Press Save my dates.</strong>  You can come back with the same link and change your answers any time.</li>
+      <li><strong>Free for only some days in a stretch?</strong>  Drag across those days to make a day group. On a phone, drag sideways along a week, or press and hold the first day for a moment to drag up or down. Or tap <strong>Group some days</strong> and tap the days one by one. Then use <strong>&minus;</strong> and <strong>+</strong> to say how many of them you could do, and press <strong>Done</strong>.</li>
+      <li><strong>Press Save my dates</strong> at the bottom of the screen. Nothing is kept until you do. You can come back with the same link and change your answers any time.</li>
     </ol>
 
     <h3>Questions</h3>
@@ -173,7 +178,9 @@
     <details><summary>I made a mistake. How do I undo it?</summary>
       <p>Tap the day again until it shows what you mean. Nothing changes for anyone else until you press Save, and you can change your answers again after saving.</p></details>
     <details><summary>Can my partner use my link?</summary>
-      <p>Everyone has their own link, so Marcus and Jeannie know who can make which days. If your partner hasn't had one, let Marcus know. If you're answering for a child, say so in the "Anything else?" box.</p></details>
+      <p>Your link is just for you. If your partner might come along too, say so in the "Anything else?" box. If you're answering for a child, say so there as well.</p></details>
+    <details><summary>Did my answers save?</summary>
+      <p>Only if you pressed <strong>Save my dates</strong>. The bar at the bottom of the screen turns yellow and says "Not saved yet" while you have changes to save. Once it says your dates are saved, you can close the page.</p></details>
     <details><summary>Who sees my answers?</summary>
       <p>Only Marcus, Jeannie, and me. Other guests never see them.</p></details>
     <details><summary>Why are some days greyed out?</summary>
@@ -419,7 +426,7 @@
 
   function renderBar() {
     const bar = $("bar");
-    bar.className = "savebar" + (editing ? " edit" : "");
+    bar.className = "savebar" + (editing ? " edit" : dirty ? " dirty" : "");
     bar.innerHTML = "";
     if (editing) {
       const g = editing, size = g.days.size;
@@ -444,7 +451,7 @@
       del.onclick = () => { groups = groups.filter(x => x !== g); editing = null; changed(); render(); };
       const done = document.createElement("button");
       done.className = "btn primary"; done.textContent = "Done";
-      done.onclick = () => { closeGroup(); render(); };
+      done.onclick = () => { closeGroup(); render(); if (dirty) toast("Now press Save my dates to keep your answers."); };
       bar.append(del, done);
     } else {
       const v = Object.entries(state).filter(([k]) => inWindow(k));
@@ -458,7 +465,7 @@
       sum.textContent = parts.length ? "Marked: " + parts.join(", ") + ". " : "Nothing marked yet, so you're free every day. ";
       if (dirty) sum.insertAdjacentHTML("beforeend", '<span class="unsaved">Not saved yet.</span>');
       const btn = document.createElement("button");
-      btn.className = "btn primary"; btn.textContent = saving ? "Saving…" : "Save my dates";
+      btn.className = "btn primary save"; btn.textContent = saving ? "Saving…" : "Save my dates";
       btn.disabled = saving;
       btn.onclick = save;
       bar.append(sum, btn);
@@ -509,8 +516,11 @@
     if (!drag) return;
     const t = e.touches[0];
     if (!drag.armed) {
-      if (Math.hypot(t.clientX - drag.x, t.clientY - drag.y) > 8) { clearTimeout(drag.timer); drag = null; }   // a scroll, not a drag
-      return;
+      const dx = Math.abs(t.clientX - drag.x), dy = Math.abs(t.clientY - drag.y);
+      if (Math.hypot(dx, dy) <= 8) return;
+      clearTimeout(drag.timer);
+      if (dy >= dx) { drag = null; return; }   // up or down without a hold is a scroll, not a drag
+      drag.armed = true;                       // sideways starts a drag at once, since the page can't scroll sideways
     }
     e.preventDefault();
     dragTo(document.elementFromPoint(t.clientX, t.clientY));
