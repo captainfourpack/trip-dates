@@ -93,6 +93,16 @@
   .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #202124; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; z-index: 10; }
   .toast.show { opacity: 1; }
   h3 { margin: 0 0 8px; font-size: 16px; }
+  .unsurebox { background: #f1f3f4; border-radius: 10px; padding: 12px 14px; margin: 4px 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .unsurebox p { margin: 0; flex: 1 1 260px; }
+  .unsurebox .btn { font-size: 15px; padding: 10px 18px; }
+  .unsurenote { color: #174ea6; font-weight: bold; }
+  .choice { background: #fff; width: 100%; max-width: 440px; border-radius: 16px 16px 0 0; padding: 20px; line-height: 1.5; }
+  @media (min-width: 640px) { .choice { border-radius: 16px; } }
+  .choice h2 { margin: 0 0 8px; font-size: 20px; }
+  .choice p { margin: 0 0 16px; }
+  .choice .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .choice .btn { font-size: 15px; padding: 10px 18px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -115,6 +125,11 @@
     <section class="card intro" id="intro">
       <div id="introtext"></div>
       <p id="replyby" hidden></p>
+      <div class="unsurebox">
+        <p><strong>It's a long way off, so if you don't know your plans yet, that's fine.</strong>  Mark anything you already know, then tap <strong>Not sure yet</strong>. I'll check back with you in a few weeks.</p>
+        <button class="btn" type="button" id="unsurebtn">Not sure yet</button>
+      </div>
+      <p class="unsurenote" id="unsurenote" hidden>You've told me you're not sure yet. When you know more, mark your days and press Save my dates.</p>
       <p><strong>Tap any day you can't do.</strong>  Tap it again for "if need be", and once more to clear it. Leave a day alone if you're free.</p>
       <p><strong>Free for only some days in a stretch?</strong>  Say one day over a weekend, or two days across a fortnight. Drag across those days, or use <strong>Group some days</strong>, then say how many of them you could do.</p>
       <p><strong>When you've finished, press Save my dates</strong> at the bottom of the screen. Nothing is kept until you do.</p>
@@ -154,6 +169,18 @@
 <div class="savebar" id="bar" hidden></div>
 <div class="toast" id="toast" role="status"></div>
 
+<div class="overlay" id="choose" hidden>
+  <section class="choice" role="dialog" aria-modal="true" aria-labelledby="choosetitle">
+    <h2 id="choosetitle">You haven't marked any days</h2>
+    <p>Are you free every day, or are you not sure yet?</p>
+    <div class="btns">
+      <button class="btn primary" type="button" id="choosefree">I'm free every day</button>
+      <button class="btn" type="button" id="chooseunsure">Not sure yet</button>
+      <button class="btn quiet" type="button" id="chooseback">Go back</button>
+    </div>
+  </section>
+</div>
+
 <div class="overlay" id="help" hidden>
   <section class="helppanel" role="dialog" aria-modal="true" aria-labelledby="helptitle">
     <div class="helphead">
@@ -167,8 +194,11 @@
       <li><strong>Free for only some days in a stretch?</strong>  Drag across those days to make a day group. On a phone, drag sideways along a week, or press and hold the first day for a moment to drag up or down. Or tap <strong>Group some days</strong> and tap the days one by one. Then use <strong>&minus;</strong> and <strong>+</strong> to say how many of them you could do, and press <strong>Done</strong>.</li>
       <li><strong>Press Save my dates</strong> at the bottom of the screen. Nothing is kept until you do. You can come back with the same link and change your answers any time.</li>
     </ol>
+    <p>Don't know your plans yet? Mark anything you already know, then tap <strong>Not sure yet</strong> near the top of the page. I'll check back with you in a few weeks.</p>
 
     <h3>Questions</h3>
+    <details><summary>I don't know my plans yet. What do I do?</summary>
+      <p>Tap <strong>Not sure yet</strong> near the top of the page. You don't need to mark any days, but if you already know some, mark those first. I'll check back with you in a few weeks, and less often after that. When you know more, come back with the same link, mark your days, and press Save my dates.</p></details>
     <details><summary>What does "if need be" mean?</summary>
       <p>A day you'd rather keep free, but could give up to see Marcus and Jeannie.</p></details>
     <details><summary>What's a day group?</summary>
@@ -202,6 +232,7 @@
   let groups = [];    // {id, letter, days: Set, n}
   let editing = null; // the open day group
   let nextId = 0, dirty = false, saving = false;
+  let unsure = false; // the guest has told Iris they don't know their plans yet
 
   const $ = id => document.getElementById(id);
   const key = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -269,6 +300,7 @@
 
   function loadSaved(saved) {
     state = {}; groups = []; editing = null; nextId = 0;
+    unsure = !!(saved && saved.unsure);
     if (!saved) return;
     (saved.cant || []).forEach(k => { if (inFull(k)) state[k] = "cant"; });
     (saved.maybe || []).forEach(k => { if (inFull(k)) state[k] = "maybe"; });
@@ -281,10 +313,22 @@
     $("notes").value = saved.notes || "";
   }
 
-  async function save() {
+  // Nothing marked is ambiguous: free every day, or not sure yet?  So the guest is asked.
+  function nothingMarked() {
+    return !Object.keys(state).some(inFull) && !groups.some(g => g.days.size >= 2);
+  }
+  function askOrSave() {
+    closeGroup();
+    if (nothingMarked()) { $("choose").hidden = false; document.body.style.overflow = "hidden"; $("choosefree").focus(); render(); return; }
+    save(false);
+  }
+  function closeChoose() { $("choose").hidden = true; document.body.style.overflow = ""; }
+
+  async function save(asUnsure) {
     closeGroup();
     const body = {
       t: token,
+      unsure: asUnsure === true,
       cant: Object.keys(state).filter(k => state[k] === "cant" && inFull(k)),
       maybe: Object.keys(state).filter(k => state[k] === "maybe" && inFull(k)),
       groups: groups.filter(g => g.days.size >= 2).map(g => ({ letter: g.letter, n: g.n, days: [...g.days].sort() })),
@@ -295,7 +339,9 @@
       const res = await (await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })).json();
       if (!res.ok) throw new Error(res.error);
       dirty = false;
-      toast("Saved. Thanks, " + first + ". You can change your answers any time with the same link.");
+      unsure = body.unsure;
+      toast(unsure ? "Thanks, " + first + ". I've noted that you're not sure yet, and I'll check back with you in a few weeks."
+                   : "Saved. Thanks, " + first + ". You can change your answers any time with the same link.");
     } catch (err) {
       toast("Sorry, that didn't save. Please check your connection and try again.");
     }
@@ -425,6 +471,8 @@
   }
 
   function renderBar() {
+    $("unsurenote").hidden = !unsure;
+    $("unsurebtn").disabled = saving;
     const bar = $("bar");
     bar.className = "savebar" + (editing ? " edit" : dirty ? " dirty" : "");
     bar.innerHTML = "";
@@ -462,12 +510,12 @@
       if (gs) parts.push(gs + (gs === 1 ? " day group" : " day groups"));
       const sum = document.createElement("span");
       sum.className = "summary";
-      sum.textContent = parts.length ? "Marked: " + parts.join(", ") + ". " : "Nothing marked yet, so you're free every day. ";
+      sum.textContent = (parts.length ? "Marked: " + parts.join(", ") + ". " : "Nothing marked yet. ") + (unsure && !dirty ? "Saved as not sure yet. " : "");
       if (dirty) sum.insertAdjacentHTML("beforeend", '<span class="unsaved">Not saved yet.</span>');
       const btn = document.createElement("button");
       btn.className = "btn primary save"; btn.textContent = saving ? "Saving…" : "Save my dates";
       btn.disabled = saving;
-      btn.onclick = save;
+      btn.onclick = askOrSave;
       bar.append(sum, btn);
     }
   }
@@ -533,6 +581,11 @@
     editing = newGroup(); render();
     window.scrollTo({ top: $("months").offsetTop - 10, behavior: "smooth" });
   });
+  $("unsurebtn").onclick = () => save(true);
+  $("choosefree").onclick = () => { closeChoose(); save(false); };
+  $("chooseunsure").onclick = () => { closeChoose(); save(true); };
+  $("chooseback").onclick = closeChoose;
+  $("choose").addEventListener("click", e => { if (e.target === $("choose")) closeChoose(); });
   $("notes").addEventListener("input", () => { if (!dirty) { changed(); renderBar(); } });
   window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("hashchange", start);
@@ -555,7 +608,7 @@
   document.querySelectorAll("[data-help]").forEach(b => b.onclick = openHelp);
   $("helpclose").onclick = closeHelp;
   $("help").addEventListener("click", e => { if (e.target === $("help")) closeHelp(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("help").hidden) closeHelp(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("help").hidden) closeHelp(); if (!$("choose").hidden) closeChoose(); } });
 
   start();
 </script>
